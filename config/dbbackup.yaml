@@ -1,0 +1,73 @@
+# ============================================================
+# dbbackup Configuration File
+# ============================================================
+# Environment variables can be used with ${VAR_NAME} syntax.
+# Default values: ${VAR_NAME:default_value}
+# ============================================================
+
+# ----- Database Connection -----
+database:
+  type: mysql                          # mysql, postgresql, mongodb, sqlite
+  host: ${DB_HOST:localhost}
+  port: 3306                           # Default ports: MySQL=3306, PostgreSQL=5432, MongoDB=27017
+  username: ${DB_USER:root}
+  password: ${DB_PASSWORD}
+  name: ${DB_NAME:mydb}
+  # path: /path/to/database.db         # SQLite only: path to the .db file
+  # auth-source: admin                 # MongoDB only: authentication database
+  ssl: false
+  # ssl-cert-path: /path/to/cert.pem
+
+# ----- Backup Settings -----
+backup:
+  type: full                           # full, incremental, differential
+  # tables:                            # Specific tables to back up (omit for all)
+  #   - users
+  #   - orders
+  output-dir: ./backups                # Local directory for temporary backup files
+
+# ----- Storage -----
+storage:
+  provider: local                      # local, s3
+
+  local:
+    path: ./backups                    # Directory to store backup files
+    retention-days: 30                 # Auto-delete backups older than N days
+
+  s3:
+    bucket: ${S3_BUCKET:my-db-backups}
+    prefix: backups/
+    region: ${AWS_REGION:us-east-1}
+    # access-key: ${AWS_ACCESS_KEY_ID}   # Optional: uses default credential chain if omitted
+    # secret-key: ${AWS_SECRET_ACCESS_KEY}
+    # endpoint-url: http://localhost:9000  # For S3-compatible services (MinIO, etc.)
+
+# ----- Compression -----
+compression:
+  enabled: true
+  algorithm: gzip                      # gzip, zip
+
+# ----- Encryption -----
+encryption:
+  enabled: false
+  algorithm: aes-256-gcm
+  passphrase: ${BACKUP_ENCRYPTION_PASSPHRASE}
+
+# ----- Notifications -----
+notification:
+  slack:
+    enabled: false
+    webhook-url: ${SLACK_WEBHOOK_URL}
+    channel: "#db-backups"
+    notify-on-success: true
+    notify-on-failure: true
+
+# ----- Scheduling -----
+schedule:
+  enabled: false
+  cron: "0 2 * * *"                    # Daily at 2:00 AM
+
+# ----- Logging -----
+logging:
+  log-dir: logs
+  level: INFO                          # DEBUG, INFO, WARN, ERROR
