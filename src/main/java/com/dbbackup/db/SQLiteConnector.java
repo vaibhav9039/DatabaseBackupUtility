@@ -50,6 +50,9 @@ public class SQLiteConnector implements DatabaseConnector {
 
     @Override
     public void restore(ConnectionParams params, Path backupFile, List<String> tables) throws Exception {
+        if (params.getDatabasePath() == null || params.getDatabasePath().isBlank()) {
+            throw new IllegalArgumentException("SQLite target databasePath is required for restore");
+        }
         if (tables != null && !tables.isEmpty()) {
             logger.warn("SQLite restore does not support table-level restores via simple copy. Restoring entire database.");
         }
@@ -63,6 +66,10 @@ public class SQLiteConnector implements DatabaseConnector {
         }
 
         Path dbPath = Path.of(params.getDatabasePath());
+        Path parent = dbPath.getParent();
+        if (parent != null && !Files.exists(parent)) {
+            Files.createDirectories(parent);
+        }
         Files.copy(backupFile, dbPath, StandardCopyOption.REPLACE_EXISTING);
     }
 

@@ -11,8 +11,10 @@ import com.dbbackup.util.FileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -56,6 +58,7 @@ public class RestoreOrchestrator {
     public void execute(ConnectionParams params, String sourcePath, List<String> tables) throws Exception {
         logger.info("Starting restore pipeline from source: {}", sourcePath);
         Path workingFile = Paths.get(sourcePath);
+        List<Path> tempFilesToClean = new ArrayList<>();
 
         try {
             // 1. Download if cloud path
@@ -63,6 +66,7 @@ public class RestoreOrchestrator {
                 logger.info("Downloading from cloud storage...");
                 Path tempDir = FileUtils.createTempFile("restore", "").getParent();
                 Path localPath = storageProvider.download(sourcePath, tempDir.resolve("downloaded_backup"));
+                tempFilesToClean.add(localPath);
                 workingFile = localPath;
             }
 
@@ -73,6 +77,7 @@ public class RestoreOrchestrator {
                     throw new IllegalArgumentException("Encryption passphrase required for encrypted backup");
                 }
                 Path decryptedFile = encryptionEngine.decrypt(workingFile, encryptionPassphrase);
+                tempFilesToClean.add(decryptedFile);
                 workingFile = decryptedFile;
             }
 
@@ -80,12 +85,18 @@ public class RestoreOrchestrator {
             if (compressionEngine != null && workingFile.toString().endsWith(compressionEngine.getExtension())) {
                 logger.info("Decompressing backup...");
                 Path decompressedFile = compressionEngine.decompress(workingFile);
+                tempFilesToClean.add(decompressedFile);
                 workingFile = decompressedFile;
             }
 
-            // 4. Test connection
-            logger.info("Testing database connection...");
-            connector.testConnection(params);
+            // 4. Test connection (allow creating new SQLite file on restore)
+            boolean isNewSqliteTarget = "SQLite".equalsIgnoreCase(connector.getDatabaseTypeName())
+                    && params.getDatabasePath() != null
+                    && !Files.exists(Paths.get(params.getDatabasePath()));
+            if (!isNewSqliteTarget) {
+                logger.info("Testing database connection...");
+                connector.testConnection(params);
+            }
 
             // 5. Restore
             logger.info("Restoring database...");
@@ -109,9 +120,11 @@ public class RestoreOrchestrator {
             }
             throw e;
         } finally {
-            // 7. Cleanup temp files if they were created during the process
-            if (workingFile != null && !workingFile.toString().equals(sourcePath)) {
-                FileUtils.deleteQuietly(workingFile);
+            // 7. Cleanup intermediate decrypted/decompressed/downloaded temp files
+            for (Path tempFile : tempFilesToClean) {
+                if (!tempFile.toString().equals(sourcePath)) {
+                    FileUtils.deleteQuietly(tempFile);
+                }
             }
         }
     }

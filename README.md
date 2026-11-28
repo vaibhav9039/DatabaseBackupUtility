@@ -3,7 +3,22 @@
 A production-grade, cross-platform command-line tool for backing up, compressing, encrypting, storing, and restoring databases across multiple DBMS.
 
 ![Java 17+](https://img.shields.io/badge/Java-17%2B-blue)
+[![CI](https://github.com/vaibhav9039/DatabaseBackupUtility/actions/workflows/ci.yml/badge.svg)](https://github.com/vaibhav9039/DatabaseBackupUtility/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-MIT-green)
+
+---
+
+## Architecture
+
+```
+CLI (Picocli) ─▶ BackupOrchestrator / RestoreOrchestrator
+                    ├── DatabaseConnector (MySQL | PostgreSQL | MongoDB | SQLite)
+                    ├── CompressionEngine (GZIP | ZIP)
+                    ├── EncryptionEngine  (AES-256-GCM + PBKDF2)
+                    ├── StorageProvider   (Local | AWS S3 / MinIO)
+                    ├── BackupLogger & BackupHistoryManager (JSON + FileLock)
+                    └── NotificationService (Slack Webhooks)
+```
 
 ---
 
@@ -37,17 +52,37 @@ A production-grade, cross-platform command-line tool for backing up, compressing
   - MongoDB: `mongodump`, `mongorestore`
   - SQLite: No external tools needed
 
-### Build
+### Build from Source
 
 ```bash
 # Clone the repository
-git clone <repository-url>
-cd DatabaseBackUpUtility
+git clone https://github.com/vaibhav9039/DatabaseBackupUtility.git
+cd DatabaseBackupUtility
 
-# Build the fat JAR
-./gradlew shadowJar
+# Run tests and build the fat JAR
+./gradlew test shadowJar
 
 # The executable JAR is at: build/libs/dbbackup.jar
+```
+
+### Download Pre-built Release
+
+Download `dbbackup.jar` and its `.sha256` checksum from the [GitHub Releases](https://github.com/vaibhav9039/DatabaseBackupUtility/releases) page, or pull the container image:
+
+```bash
+docker pull ghcr.io/vaibhav9039/dbbackup:latest
+```
+
+### Run with Docker & Local Sandbox (MySQL + PostgreSQL + MinIO S3)
+
+```bash
+# Start MySQL, PostgreSQL, and MinIO (local S3)
+docker compose up -d
+
+# Run dbbackup inside Docker with native DB clients pre-installed
+docker compose run --rm dbbackup test \
+  --db-type mysql --host mysql --port 3306 \
+  --user root --password rootpassword --database sampledb
 ```
 
 ### Run

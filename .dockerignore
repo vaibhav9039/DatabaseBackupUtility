@@ -1,0 +1,12 @@
+.git/
+.gradle/
+.idea/
+.vscode/
+build/
+backups/
+logs/
+*.log
+*.db
+dbbackup-history.json
+.env
+*.env
